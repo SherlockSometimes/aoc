@@ -31,17 +31,21 @@ New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 
 # 3. Download personal puzzle input
 $Session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$Cookie = New-Object System.Net.Cookie("session", $env:AOC_SESSION, "/", ".adventofcode.com")
+$Cookie = New-Object System.Net.Cookie("session", $env:AOC_SESSION.Trim(), "/", ".adventofcode.com")
 $Session.Cookies.Add($Cookie)
 $Headers = @{ "User-Agent" = "https://github.com" }
 
-$Url = "https://adventofcode.com"
+$BaseUrl = "https://adventofcode.com"
+$Path = "/" + $Year + "/day/" + $Day + "/input"
+$Url = $BaseUrl + $Path
 $InputPath = Join-Path -Path $Dir -ChildPath "input.txt"
+
+Write-Host "Fetching: $Url" -ForegroundColor Cyan
 
 try {
     $Response = Invoke-WebRequest -Uri $Url -WebSession $Session -Headers $Headers -UseBasicParsing
-    # Write UTF-8 without BOM so Python's read_text() parses cleanly
     [System.IO.File]::WriteAllText($InputPath, $Response.Content)
+    Write-Host "Downloaded input.txt" -ForegroundColor Green
 } catch {
     Write-Error "Failed to download input. Check your AOC_SESSION cookie or verify the puzzle has unlocked."
     exit 1
@@ -51,38 +55,44 @@ try {
 $SamplePath = Join-Path -Path $Dir -ChildPath "sample.txt"
 if (-not (Test-Path $SamplePath)) {
     New-Item -ItemType File -Path $SamplePath | Out-Null
+    Write-Host "Created empty sample.txt" -ForegroundColor Green
 }
 
-# 5. Generate Python starter solution
+# 5. Create Python starter template
 $SolutionPath = Join-Path -Path $Dir -ChildPath "solution.py"
 if (-not (Test-Path $SolutionPath)) {
-    $Template = @'
+    $Template = @"
 from pathlib import Path
 
+BASE_DIR = Path(__file__).parent
 
-def parse(raw: str):
-    return raw.strip().splitlines()
+
+def parse(data: str):
+    return data.strip().splitlines()
 
 
 def part1(data):
-    return None
+    pass
 
 
 def part2(data):
-    return None
+    pass
 
 
 if __name__ == "__main__":
-    base_dir = Path(__file__).parent
-    
-    # Switch between "sample.txt" and "input.txt" while testing
-    raw_data = (base_dir / "input.txt").read_text(encoding="utf-8")
-    parsed = parse(raw_data)
+    sample_file = BASE_DIR / "sample.txt"
+    input_file = BASE_DIR / "input.txt"
 
-    print("Part 1:", part1(parsed))
-    print("Part 2:", part2(parsed))
-'@
+    if sample_file.exists() and sample_file.stat().st_size > 0:
+        sample_data = parse(sample_file.read_text(encoding="utf-8"))
+        print("Sample Part 1:", part1(sample_data))
+        print("Sample Part 2:", part2(sample_data))
+
+    if input_file.exists() and input_file.stat().st_size > 0:
+        real_data = parse(input_file.read_text(encoding="utf-8"))
+        print("Part 1:", part1(real_data))
+        print("Part 2:", part2(real_data))
+"@
     [System.IO.File]::WriteAllText($SolutionPath, $Template)
+    Write-Host "Created solution.py" -ForegroundColor Green
 }
-
-Write-Host "Ready: $Dir" -ForegroundColor Green
